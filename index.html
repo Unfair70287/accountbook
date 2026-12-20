@@ -887,8 +887,17 @@ function buildAhead(){
 }
 function applyPending(it){
   S[it.bank]+=(it.dir==='in'?it.amt:-it.amt);
-  S.txs.push({id:'tx_'+Date.now(),bank:it.bank,type:it.dir==='in'?'interest':'out',desc:it.desc,amt:it.amt,date:todayLabel(),ym:todayYM()});
+  let desc=it.desc;
+  if(it.catId){
+    const cat=((S.cats&&S.cats[it.bank])||[]).find(function(x){return x.id===it.catId;});
+    if(cat){ cat.val+=(it.dir==='in'?it.amt:-it.amt); desc=it.desc+'→'+cat.name; }
+  }
+  S.txs.push({id:'tx_'+Date.now()+'_'+Math.floor(Math.random()*1000),bank:it.bank,type:it.dir==='in'?'interest':'out',desc:desc,amt:it.amt,date:todayLabel(),ym:todayYM()});
   S.reminded[it.key]=true;
+}
+function pendingCatId(i){
+  const el=document.getElementById('pending-cat-'+i);
+  return el&&el.value?el.value:null;
 }
 function confirmItem(idx){const items=buildPending();if(items[idx]){applyPending(items[idx]);persist();render();}}
 function togglePendingEdit(i){
@@ -901,7 +910,7 @@ function confirmItemWithAmt(idx){
   const input=document.getElementById('pending-amt-'+idx);
   const amt=Math.abs(parseFloat(input?.value)||0);
   if(!amt){alert('請輸入正確金額');return;}
-  const it={...items[idx], amt};
+  const it={...items[idx], amt, catId:pendingCatId(idx)};
   applyPending(it); persist(); render();
 }
 function confirmAll(){buildPending().forEach(it=>applyPending(it));persist();render();}
@@ -910,7 +919,7 @@ function confirmAllWithAmt(){
   items.forEach((it,i)=>{
     const input=document.getElementById('pending-amt-'+i);
     const amt=Math.abs(parseFloat(input?.value)||it.amt);
-    applyPending({...it, amt});
+    applyPending({...it, amt, catId:pendingCatId(i)});
   });
   persist(); render();
 }
@@ -1013,6 +1022,13 @@ function renderRemind(){
           <button class="icon-btn check-btn" onclick="confirmItemWithAmt(${i})" aria-label="確認"><span style="display:inline-flex;align-items:center;width:1em;height:1em;flex-shrink:0;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></button>
         </span>
       </div>
+      ${(it.key.indexOf('_int_')>-1)?`<div style="display:flex;align-items:center;gap:8px;padding:2px 0 8px">
+        <span style="font-size:12px;color:var(--text3);flex-shrink:0">加到分類</span>
+        <select id="pending-cat-${i}" style="flex:1;padding:6px 8px;border:1.5px solid var(--border2);border-radius:var(--rs);background:var(--bg);color:var(--text);font-family:inherit;font-size:13px">
+          <option value="">不指定（只加總額）</option>
+          ${((S.cats&&S.cats[it.bank])||[]).map(function(cc){return '<option value="'+cc.id+'">'+cc.name+'（'+fmtN(cc.val)+'）</option>';}).join('')}
+        </select>
+      </div>`:''}
       <div id="pending-edit-${i}" style="display:none;padding:6px 0 8px">
         <div style="display:flex;gap:8px;align-items:center">
           <input id="pending-amt-${i}" type="number" inputmode="numeric" value="${it.amt}"
