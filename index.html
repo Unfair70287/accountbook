@@ -1069,8 +1069,12 @@ function renderOverview(){
   const lianInt=calcCycleInterest('lian',S.settings.lianRate,lianCalcDay);
   const huaIntEl=document.getElementById('hua-month-interest');
   const lianIntEl=document.getElementById('lian-month-interest');
-  const huaLabel=(today>=huaCalcDay?(d.getMonth()+2):d.getMonth()+1)+'月';
-  const lianLabel=(today>=lianCalcDay?(d.getMonth()+2):d.getMonth()+1)+'月';
+  const intLabel=function(calcDay){
+    const dd=new Date(d.getFullYear(), d.getMonth()+(today>=calcDay?1:0), 1);
+    return dd.getFullYear()+'年'+(dd.getMonth()+1)+'月';
+  };
+  const huaLabel=intLabel(huaCalcDay);
+  const lianLabel=intLabel(lianCalcDay);
   if(huaIntEl) huaIntEl.textContent=huaInt>0?(huaLabel+'預估利息 +'+huaInt.toLocaleString('zh-TW')):'';
   if(lianIntEl) lianIntEl.textContent=lianInt>0?(lianLabel+'預估利息 +'+lianInt.toLocaleString('zh-TW')):'';
 
