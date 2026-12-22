@@ -321,6 +321,11 @@ html,body{height:100%;background:var(--bg);font-family:'Noto Sans TC','Microsoft
         </div>
         <button onclick="document.getElementById('tx-search-month').value='';renderTx()" style="padding:9px 12px;border:1px solid var(--border2);border-radius:var(--rs);background:var(--bg2);cursor:pointer;font-size:13px;color:var(--text2);font-family:inherit">全部</button>
       </div>
+      <div class="sort-bar" style="margin-bottom:12px">
+        <button class="sort-btn active" id="txk-all" onclick="setTxKind('all')">全部</button>
+        <button class="sort-btn" id="txk-in" onclick="setTxKind('in')">收入</button>
+        <button class="sort-btn" id="txk-out" onclick="setTxKind('out')">支出</button>
+      </div>
       <div id="tx-list"></div>
     </div>
 
@@ -1225,10 +1230,24 @@ function txIcon(type){
   const[cls,icon]=Object.entries(m).find(([k])=>k===type)||['tx-icon-out','ti-minus'];
   return`<div class="tx-icon ${cls}"><i class="ti ${icon}"></i></div>`;
 }
+let txKind='all';
+function setTxKind(k){
+  txKind=k;
+  ['all','in','out'].forEach(function(x){
+    const b=document.getElementById('txk-'+x); if(b) b.classList.toggle('active',x===k);
+  });
+  renderTx();
+}
 function renderTx(){
   const tl=document.getElementById('tx-list');
   const filterVal=document.getElementById('tx-search-month')?.value||'';
   let txs=[...S.txs].reverse();
+  if(txKind!=='all'){
+    txs=txs.filter(function(t){
+      const isIn=t.type==='in'||t.type==='interest'||t.type==='repay';
+      return txKind==='in'?isIn:!isIn;
+    });
+  }
   if(filterVal){
     const[fy,fm]=filterVal.split('-');
     txs=txs.filter(t=>{if(t.ym){const[y,m]=t.ym.split('-');return y===fy&&String(m)===String(parseInt(fm));}return false;});
