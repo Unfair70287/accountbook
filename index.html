@@ -608,6 +608,8 @@ async function load(){
   if(!Array.isArray(S.cats.lian)) S.cats.lian=[];
   if(!S.settings||typeof S.settings!=='object') S.settings={};
   S.settings.huaRate    = S.settings.huaRate    ?? 2;
+  S.settings.huaHist    = Array.isArray(S.settings.huaHist)  ? S.settings.huaHist  : [];
+  S.settings.lianHist   = Array.isArray(S.settings.lianHist) ? S.settings.lianHist : [];
   S.settings.huaCap     = S.settings.huaCap     ?? null;
   S.settings.lianCap    = S.settings.lianCap    ?? null;
   S.settings.huaDay     = S.settings.huaDay     ?? 21;
@@ -754,8 +756,15 @@ function autoApplyLoans(){
 // ═══ Pending items ══════════════════════════════════════════
 // 計算指定週期內的日計息總和
 // 週期：startY/startM/startDay → endY/endM/endDay
+// 取得某天適用的利率與上限（依利率異動紀錄；無紀錄則用目前設定）
+function rateAt(bank, rate, y, m, d){
+  const hist=(S.settings&&S.settings[bank+'Hist'])||[];
+  if(!hist.length) return {rate:rate, cap:(bank==='hua'?S.settings.huaCap:S.settings.lianCap)??null};
+  const k=y*10000+m*100+d; let e=hist[0];
+  for(let i=0;i<hist.length;i++){ if(hist[i].k<=k) e=hist[i]; }
+  return e;
+}
 function calcInterestForPeriod(bank, rate, startY, startM, startDay, endY, endM, endDay){
-  if(!rate) return 0;
 
   // 建立日期序列
   const start = new Date(startY, startM-1, startDay);
@@ -800,13 +809,15 @@ function calcInterestForPeriod(bank, rate, startY, startM, startDay, endY, endM,
   }
 
   // 套用計息上限：每日餘額超過 cap 的部分不計息
-  const cap = bank==='hua' ? (S.settings.huaCap??null) : (S.settings.lianCap??null);
   for(let i=0; i<days; i++){
+    const cur = new Date(start.getTime() + i*86400000);
+    const e = rateAt(bank, rate, cur.getFullYear(), cur.getMonth()+1, cur.getDate());
+    const cap = (e.cap===undefined)?null:e.cap;
     const effBal = (cap!==null && dailyBals[i]>cap) ? cap : dailyBals[i];
-    total += Math.max(0, effBal);
+    total += Math.max(0, effBal) * ((e.rate||0)/100);
   }
 
-  return Math.round(total * (rate/100) / 365);
+  return Math.round(total / 365);
 }
 
 // 預估利息：從上期計算日到今天（計算日前顯示）
@@ -1827,11 +1838,25 @@ function toggleEtf(id){
 function saveSettings(){
   const g=id=>document.getElementById(id);
   saveGhCreds();
+  const old=S.settings||{};
   S.settings={
     huaRate:parseFloat(g('s-hua-rate').value)||0, huaCap:g('s-hua-cap').value?parseFloat(g('s-hua-cap').value):null, huaDay:parseInt(g('s-hua-day').value)||21, huaShowDay:parseInt(g('s-hua-show-day').value)||21,
     lianRate:parseFloat(g('s-lian-rate').value)||0, lianCap:g('s-lian-cap').value?parseFloat(g('s-lian-cap').value):null, lianDay:parseInt(g('s-lian-day').value)||21, lianShowDay:parseInt(g('s-lian-show-day').value)||21,
     remindAhead:parseInt(g('s-remind-ahead').value)||0,
+    huaHist:old.huaHist||[], lianHist:old.lianHist||[],
   };
+  // 利率或上限有變動：從今天起生效，之前的利息維持舊利率
+  const t=new Date(); const todayK=t.getFullYear()*10000+(t.getMonth()+1)*100+t.getDate();
+  ['hua','lian'].forEach(function(b){
+    const oRate=old[b+'Rate'], oCap=old[b+'Cap']??null;
+    const nRate=S.settings[b+'Rate'], nCap=S.settings[b+'Cap']??null;
+    if(oRate===undefined||(oRate===nRate&&oCap===nCap)) return;
+    const hist=S.settings[b+'Hist'];
+    if(!hist.length) hist.push({k:0,rate:oRate,cap:oCap});
+    const last=hist[hist.length-1];
+    if(last.k===todayK){ last.rate=nRate; last.cap=nCap; }
+    else hist.push({k:todayK,rate:nRate,cap:nCap});
+  });
   persist();render();alert('設定已儲存！');
 }
 
