@@ -1680,6 +1680,8 @@ function openCatEditModalDirect(bank, catId){
 let catTxnType='in';
 function setCatTxnType(type){
   catTxnType=type;
+  const saveBtn=document.getElementById('cat-save-btn');
+  if(saveBtn && document.getElementById('cat-modal-mode')?.value==='txn') saveBtn.textContent=type==='out'?'確認出帳':'確認入帳';
   const inBtn=document.getElementById('cat-txn-in-btn');
   const outBtn=document.getElementById('cat-txn-out-btn');
   if(inBtn) inBtn.style.cssText=inBtn.style.cssText.replace(/background:[^;]+;?/,'')
